@@ -79,10 +79,11 @@ Trigger points by codebase:
 
 Before declaring any **larger** multi-repository implementation complete (new feature, multi-file
 implementation, design-facing change), run an independent product-owner / code-quality review with
-`/po-review-codex` or `/po-review-claude`, whichever the user prefers. Both launch
-`claude-memory/scripts/codex-po-review.sh` and follow `claude-memory/scripts/PO-REVIEW.md` (the
-≤2,000-char What-asked/Plan/Implementation brief, invariant audit, rounds, visual-fidelity gate);
-the rules and reasons are in `~/.claude/voice/05-review-loop.md`. The preferred reviewer falls back
+`/po-review-codex` or `/po-review-claude`, whichever the user prefers. Both run
+`claude-memory/scripts/po-review.py` (one read-only reviewer per repository that reads the code
+itself, about 2 minutes) and follow `claude-memory/scripts/PO-REVIEW.md` (the ≤2,000-char brief,
+severity, delta-only fix rounds, the three-round cap); the rules and reasons are in
+`~/.claude/voice/05-review-loop.md`. The preferred reviewer falls back
 once to the other on quota, login failure or a missing CLI. **Small, scoped fixes skip it**
 (lint/tests green is enough). For a large change, ask the user to confirm the plan before running
 the gate — do not self-classify a large change as "small".

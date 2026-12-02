@@ -27,7 +27,7 @@ rules work because they are concrete (good/bad pairs, explicit report shapes, a 
 | `skills/po-review-codex/` | The same review with Codex, falling back to Claude | `.claude/skills/` |
 | `skills/api-review/` | REST endpoint/consumer review against a house standard (`{{…}}` placeholders) | `.claude/skills/`, if the project has an HTTP API |
 | `skills/playwright-session/` | Bootstraps an authenticated browser session before visual tests | `.claude/skills/`, adapt to your app |
-| `scripts/` | `codex-po-review.sh` (the PO runner for both reviewers) + `PO-REVIEW.md` (its procedure) + `tests/`, `git-msg.sh` (one-line commit subject from the diff, needs `codex`), `logs/` | your memory repo's `scripts/` |
+| `scripts/` | `po-review.py` (the PO runner for both reviewers: one read-only reviewer per repo, reading the code itself) + `PO-REVIEW.md` (its procedure) + `tests/`, `git-msg.sh` (one-line commit subject from the diff, needs `codex`), `logs/` | your memory repo's `scripts/` |
 | `repository/` | Templates for a per-repo `CLAUDE.md` + `ARCHITECTURE.md`, with Laravel, Vue 3 and Next.js starting points | copy into a repo temporarily |
 
 Install one or both PO skills: each sets the preferred reviewer, and the runner falls back once
@@ -90,14 +90,14 @@ change those pointers to `.claude/voice/`.
 4. Point Claude Code at `skills/` (e.g. symlink or copy into `.claude/skills/`) if you want
    `/api-review`, `/playwright-session`, `/po-review-claude` or `/po-review-codex` available, and
    adjust their `SKILL.md` content to match your actual endpoints/ports.
-   - Both PO skills run `scripts/codex-po-review.sh` (Python 3.9+), which assumes it sits at
-     `<workspace-root>/<memory-repo>/scripts/` (it derives the workspace root as two levels up).
-     Copy `scripts/` — including `scripts/logs/.gitignore` — into your memory repo so that holds,
-     or set `CODEX_PO_WORKSPACE_ROOT` if it lives elsewhere; the skill invokes it as
-     `./claude-memory/scripts/codex-po-review.sh`, so adjust that path (in the skills and
-     `scripts/PO-REVIEW.md`) to match. Set `CODEX_PO_REPOS` to your real repo list (edit the
-     default in the script). The runner needs `claude` and/or `codex` on `PATH`; `git-msg.sh`
-     needs `codex`. Check it with `python3 -m unittest discover -s scripts/tests`.
+   - Both PO skills run `scripts/po-review.py` (Python 3.9+, standard library only), which
+     assumes it sits at `<workspace-root>/<memory-repo>/scripts/` (it derives the workspace root
+     as two levels up). Copy `scripts/` — including `scripts/logs/.gitignore` — into your memory
+     repo so that holds, or set `PO_WORKSPACE_ROOT` if it lives elsewhere; the skills point at
+     `claude-memory/scripts/`, so adjust that path (in the skills and `scripts/PO-REVIEW.md`) to
+     match. Repositories are named per run with `--repos`. The runner needs `claude` and/or
+     `codex` on `PATH`; `git-msg.sh` needs `codex`. Check it with
+     `python3 -m unittest discover -s scripts/tests` (fake CLIs, no model calls).
 
 ### Generate per-repo docs with `repository/`
 
