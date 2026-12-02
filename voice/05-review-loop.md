@@ -2,7 +2,8 @@
 
 A second, independent reviewer reads the change as a product owner and code-quality gate before
 I call larger work complete. **The reviewer is a fresh, read-only agent** started headless. It has
-none of my implementation context, which is the point. Which agent runs it comes from the
+none of my implementation context, which is the point, and it **reads the code itself**: I hand it a
+short brief and the commit range, never pasted diffs or context. Which agent runs it comes from the
 skill the person picks: `/po-review-claude` (a headless Claude) or `/po-review-codex` (Codex).
 Either one falls back once to the other when its provider is out of quota, not logged in or not
 installed. The review log records which reviewer produced the verdict.
@@ -27,62 +28,45 @@ see a pass/fail afterwards.
 
 ## The brief: at most 2,000 characters
 
-Three headings: **What was asked**, **Plan** (including approved exceptions), and
-**Implementation** (what changed, tests actually run with their results, and gaps not verified).
+What was asked, the approved plan in a few lines (with approved exceptions and the person's
+decisions the reviewer must respect), what was built, the tests actually run with their counts,
+and gaps not verified. The runner refuses a longer one.
 
-- **Launch only behind a guard:** `n=$(wc -m < "$B"); [ "$n" -le 1900 ] && <launch>`. Trim and
-  retry if it fails. Never launch in the same command as an unguarded edit.
-- **Between rounds, replace** the single "Rounds 2–N fixed: …" line. Don't append a line per
-  round, or the brief creeps over the limit.
-- **Cut first:** test-count detail, file lists, live-check narration. **Keep:** what was asked,
-  decisions, changes, tests, and gaps.
-- Don't ask the reviewer to read the whole planning history, and don't reference findings from
-  a session it can't see.
+- **Fix rounds:** replace the body with the previous findings and how each was fixed, so the
+  reviewer can confirm them. Don't append round after round.
+- **Cut first:** file lists, live-check narration. **Keep:** what was asked, decisions, changes,
+  tests, gaps.
+- Don't paste code, diffs or audits: the reviewer opens what it needs.
 
-*Why:* an oversized brief got rejected one or two times per review, again and again, because
-round notes kept being appended and the gate was launched anyway.
-
----
-
-## Invariants and evidence (non-trivial logic)
-
-Before round 1, write **5–15 one-line invariants**. For each one, give:
-- the search used, and the **complete** list of sites (`file:line`), covering callers, alternate
-  inputs, preprocessing, fallbacks and exits;
-- at least one class-level test, with its actual result.
-
-Hand these to the reviewer as a separate evidence file. Reviewers must verify them, not trust
-them. Each invariant comes back **confirmed**, **violated** (with sites), or **unverifiable**
-(with reason).
+*Why:* an earlier design pasted the diff, nearby code and an invariant audit into several parallel
+prompts (150–270 KB a round). It timed out on large parts and re-sent the whole branch every round.
+One read-only reviewer reading the code itself took about 2 minutes and found more.
 
 ---
 
 ## Severity and stop rules
 
-- **P1:** wrong results or data loss on realistic inputs, or a concrete user-visible regression.
-  **Blocks.**
-- **P2:** wrong only on rare or exotic inputs, or a guarantee violated without visible harm.
-  Doesn't block; goes to follow-ups.
-- **P3:** test or documentation gaps. Doesn't block; goes to follow-ups.
+- **P1:** wrong results or data loss on realistic inputs, a security hole, or a concrete
+  user-visible regression.
+  - **Introduced or made worse by the change: blocks** (FAIL).
+  - **Already there before the change: doesn't block, but gets fixed**, in its own commit, then a
+    fix round. An older bug found is still a bug.
+- **P2:** wrong only on rare or exotic inputs, or a guarantee violated without visible harm. Fix it
+  if trivial; otherwise record it as a follow-up in the plan step's README.
+- **P3:** test or documentation gaps. As P2.
 
 Strict wording doesn't promote an exotic issue to P1.
 
-- After **any** finding, name its class and search all sibling sites. Fix every P1 sibling
-  inside the approved scope in the same round; report the ones outside it and checkpoint
-  before fixing them.
-- P2/P3 go into `follow-ups.md`, with source round and sites. Don't loop just to clear them.
-  Fix a trivial one only if it's useful. Never point the person at that file: one
-  that needs them becomes a "For you to decide" item (`01-voice.md`).
-- **At most three rounds.** If round 3 still fails, stop and present the unresolved P1s,
+- After **any** finding, name its class and search all sibling sites. Fix every P1 sibling inside
+  the approved scope in the same round; report the ones outside it and checkpoint before fixing.
+- Follow-ups that need the person become "For you to decide" items (`01-voice.md`); never point
+  them at a log or a follow-ups file.
+- **Fix rounds review only the delta:** the commits since the HEAD the previous round saw (the
+  runner stores it per repository), plus uncommitted changes.
+- **At most three rounds per session.** If round 3 still fails, stop and present the unresolved P1s,
   uncertainty and options to the person. Don't restart the session to dodge the cap.
-- **Fix rounds review the delta**, plus previous P1s and class siblings, not the whole branch
-  again. Without commits, the delta is the cumulative working tree against the frozen base.
-- **Keep each round fast** with a hard time budget (a few minutes). Packing whole files into
-  parallel parts, each owning specific invariant classes, beats several reviewers each
-  re-reading everything.
-- **Snapshots:** with the person's OK to commit, commit each reviewed snapshot and use its SHA as
-  the next base. Without it, review the working tree (including untracked files) against a fixed
-  base. The skill has both paths.
+- **A hard time budget per round** (180 s by default): the reviewer reads, never runs tests or
+  scripts; the brief says which tests I ran.
 - **Invalid output, a timeout or a crash is an unsuccessful review, never a PASS.**
 
 ---
